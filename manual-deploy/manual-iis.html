@@ -444,7 +444,7 @@
       <div class="header-actions">
         <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
         <div class="progress-box">
-          <div>Progresso do Deploy: <strong id="progressText">0 de 8 etapas</strong></div>
+          <div>Progresso da Publicação: <strong id="progressText">0 de 8 etapas</strong></div>
           <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
         </div>
       </div>
@@ -458,7 +458,7 @@
         <li><a href="#etapa-1"><span class="step-dot">1</span> Visão Geral e Regra de Ouro</a></li>
         <li><a href="#etapa-2"><span class="step-dot">2</span> Instalar IIS e Liberar Firewall</a></li>
         <li><a href="#etapa-3"><span class="step-dot">3</span> Copiar Arquivos e Permissões</a></li>
-        <li><a href="#etapa-4"><span class="step-dot">4</span> Criar o Site no IIS (Bindings)</a></li>
+        <li><a href="#etapa-4"><span class="step-dot">4</span> Criar o Site no IIS (Associações)</a></li>
         <li><a href="#etapa-5"><span class="step-dot">5</span> Ativar Blog Dinâmico (Opcional/Recomendado)</a></li>
         <li><a href="#etapa-6"><span class="step-dot">6</span> Testar ANTES da Virada (Hosts)</a></li>
         <li><a href="#etapa-7"><span class="step-dot">7</span> Trocar o DNS para 191.252.197.126</a></li>
@@ -512,7 +512,7 @@
 
         <div class="alert alert-warn">
           <strong>⚠️ Atenção ao Firewall do Provedor (Painel da Nuvem):</strong><br>
-          Se a sua VM estiver na Locaweb, AWS, Azure ou Google Cloud, verifique também no painel web da hospedagem se as portas <strong>TCP 80</strong> e <strong>TCP 443</strong> estão liberadas para a internet (entrada / inbound).
+          Se a sua VM estiver na Locaweb, AWS, Azure ou Google Cloud, verifique também no painel web da hospedagem se as portas <strong>TCP 80</strong> e <strong>TCP 443</strong> estão liberadas para a internet (tráfego de entrada).
         </div>
 
         <figure class="step-figure">
@@ -552,7 +552,7 @@
         <div class="step-header">
           <div class="step-title-wrap">
             <span class="step-number">4</span>
-            <h2>Criar o Site no IIS e Configurar os Domínios (Bindings)</h2>
+            <h2>Criar o Site no IIS e Configurar os Domínios (Associações)</h2>
           </div>
           <label class="step-check"><input type="checkbox" class="chk-step" data-id="4"> Concluído</label>
         </div>
@@ -571,8 +571,8 @@
         </ol>
 
         <div class="alert alert-info">
-          <strong>💡 E se existir um "Default Web Site" na porta 80?</strong><br>
-          Como colocamos o <strong>Nome do host</strong> (<code>www.ssagro.com.br</code> e <code>ssagro.com.br</code>), o IIS sabe direcionar corretamente. Caso não use outro site nesse servidor, você também pode clicar no <em>Default Web Site</em> e clicar em <strong>Parar (Stop)</strong> para evitar confusão.
+          <strong>💡 E se existir um "Site Padrão" (Default Web Site) na porta 80?</strong><br>
+          Como colocamos o <strong>Nome do host</strong> (<code>www.ssagro.com.br</code> e <code>ssagro.com.br</code>), o IIS sabe direcionar corretamente. Caso não use outro site nesse servidor, você também pode clicar no <em>Default Web Site</em> e clicar em <strong>Parar</strong> (<em>Stop</em>) para evitar confusão.
         </div>
 
         <figure class="step-figure">
@@ -594,8 +594,8 @@
         <p>O site possui o painel <code>/admin.html</code> que envia notícias e imagens para a API em Python (<code>server.py</code>). Se quiser apenas publicar as páginas estáticas agora, você pode usar o <strong>web.config Básico</strong> abaixo. Mas se quiser que o Painel Gerencial salve notícias para todos os usuários no servidor, siga os 3 passos para ativar o <strong>Proxy Reverso</strong>:</p>
 
         <ol class="action-list">
-          <li><strong>Instalar Python 3 e NSSM na VM:</strong> Instale o Python 3 na VM (marcando <em>Add Python to PATH</em>) e baixe o utilitário gratuito <strong>NSSM</strong> (<em>Non-Sucking Service Manager</em>) para transformar o <code>server.py</code> em um Serviço do Windows que inicia sozinho com o servidor.</li>
-          <li><strong>Instalar extensões do IIS:</strong> Baixe e instale os dois módulos oficiais da Microsoft para IIS: <strong>URL Rewrite 2.1</strong> e <strong>Application Request Routing (ARR 3.0)</strong>. No IIS, clique no nome do servidor ➜ <strong>Application Request Routing Cache</strong> ➜ <strong>Server Proxy Settings</strong> ➜ marque <strong>Enable proxy</strong> e clique em <strong>Aplicar</strong>.</li>
+          <li><strong>Instalar Python 3 e NSSM na VM:</strong> Instale o Python 3 na VM (marcando a opção <em>Adicionar Python ao PATH / Add Python to PATH</em>) e baixe o utilitário gratuito <strong>NSSM</strong> (gerenciador de serviços do Windows) para transformar o <code>server.py</code> em um Serviço do Windows que inicia sozinho com o servidor.</li>
+          <li><strong>Instalar extensões do IIS:</strong> Baixe e instale os dois módulos oficiais da Microsoft para IIS: <strong>URL Rewrite 2.1</strong> (reescrita de URL) e <strong>Application Request Routing (ARR 3.0)</strong>. No IIS, clique no nome do servidor ➜ <strong>Application Request Routing Cache</strong> ➜ <strong>Configurações de Proxy do Servidor</strong> (<em>Server Proxy Settings</em>) ➜ marque <strong>Habilitar proxy</strong> (<em>Enable proxy</em>) e clique em <strong>Aplicar</strong>.</li>
           <li><strong>Criar o arquivo <code>web.config</code> dentro de <code>C:\inetpub\wwwroot\ssagro\web.config</code>:</strong></li>
         </ol>
 
@@ -790,11 +790,11 @@
         <ol class="action-list">
           <li>Na VM, baixe o <strong>win-acme</strong> (<code>win-acme.com</code>) e extraia para <code>C:\win-acme</code>.</li>
           <li>Abra o CMD ou PowerShell como Administrador dentro de <code>C:\win-acme</code> e execute <code>wacs.exe</code>.</li>
-          <li>No menu interativo:
-            <br>• Digite <code>N</code> (Criar certificado com configurações padrão)
+          <li>No menu interativo (que aparece em inglês na tela):
+            <br>• Digite <code>N</code> para <em>Criar certificado com configurações padrão</em> (<em>Create certificate</em>)
             <br>• Escolha o número correspondente ao site <strong>SSAgroSite</strong>
-            <br>• Escolha <code>A</code> para incluir todos os bindings (<code>www.ssagro.com.br</code> e <code>ssagro.com.br</code>)
-            <br>• Confirme com <code>y</code> e informe um e-mail para alertas.</li>
+            <br>• Escolha <code>A</code> para incluir todos os endereços/associações (<code>www.ssagro.com.br</code> e <code>ssagro.com.br</code>)
+            <br>• Confirme digitando <code>y</code> (sim) e informe um e-mail para avisos de renovação.</li>
           <li>Pronto! O próprio <code>wacs.exe</code> cria a associação <strong>HTTPS (porta 443)</strong> no IIS e agenda a renovação automática.</li>
         </ol>
 
