@@ -6,6 +6,16 @@
  */
 
 const SSAGRO_STORAGE_KEY = 'ssagro_blog_posts_v22';
+const SSAGRO_LOCAL_DIRTY_KEY = 'ssagro_blog_local_dirty_v1';
+const SSAGRO_SYNC_PING_KEY = 'ssagro_blog_sync_ping_v1';
+const SSAGRO_SYNC_CHANNEL_NAME = 'ssagro_blog_sync_v1';
+
+let blogSyncChannel = null;
+try {
+  if (typeof BroadcastChannel !== 'undefined') {
+    blogSyncChannel = new BroadcastChannel(SSAGRO_SYNC_CHANNEL_NAME);
+  }
+} catch (_) {}
 
 const DEFAULT_BLOG_POSTS = [
   {
@@ -142,6 +152,39 @@ const DEFAULT_BLOG_POSTS = [
   }
 ];
 
+function inferSourceName(rawUrl) {
+  const value = String(rawUrl || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    const knownPortals = {
+      'noticiasagricolas.com.br': 'Notícias Agrícolas',
+      'canalrural.com.br': 'Canal Rural',
+      'globorural.globo.com': 'Globo Rural',
+      'agrolink.com.br': 'Agrolink',
+      'congressoemfoco.uol.com.br': 'Congresso em Foco',
+      'conab.gov.br': 'CONAB',
+      'embrapa.br': 'Embrapa',
+      'cepea.esalq.usp.br': 'CEPEA / Esalq',
+      'agrural.com.br': 'AgRural',
+      'scotconsultoria.com.br': 'Scot Consultoria',
+      'comprerural.com': 'Compre Rural',
+      'agrofynews.com.br': 'Agrofy News',
+      'g1.globo.com': 'G1 Agro',
+      'valor.globo.com': 'Valor Econômico',
+      'estadao.com.br': 'Estadão Agro',
+      'forbes.com.br': 'Forbes Agro'
+    };
+    if (knownPortals[host]) return knownPortals[host];
+    const parts = host.split('.');
+    const base = parts.length >= 2 ? parts[0] : host;
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  } catch (_) {
+    return '';
+  }
+}
+
 function getLocalPosts() {
   try {
     const raw = localStorage.getItem(SSAGRO_STORAGE_KEY);
@@ -155,9 +198,14 @@ function getLocalPosts() {
   return DEFAULT_BLOG_POSTS;
 }
 
-function setLocalPosts(posts) {
+function setLocalPosts(posts, isLocalOnly = false) {
   try {
     localStorage.setItem(SSAGRO_STORAGE_KEY, JSON.stringify(posts));
+    if (isLocalOnly) {
+      localStorage.setItem(SSAGRO_LOCAL_DIRTY_KEY, '1');
+    } else {
+      localStorage.removeItem(SSAGRO_LOCAL_DIRTY_KEY);
+    }
   } catch (_) {}
 }
 
@@ -188,18 +236,105 @@ function formatDateBR(dateStr) {
 const SSAgroBlog = {
   formatDateBR,
   slugifyText,
+  inferSourceName,
+  storageMode: 'unknown', // 'api' | 'static' | 'local'
+  lastWriteSynced: true,
 
-  async getPosts() {
+  notifyChange(reason = 'update') {
+    const payload = { type: 'posts-updated', reason, ts: Date.now() };
     try {
-      const res = await fetch('/api/posts', { cache: 'no-store' });
+      if (blogSyncChannel) {
+        blogSyncChannel.postMessage(payload);
+      }
+    } catch (_) {}
+    try {
+      localStorage.setItem(SSAGRO_SYNC_PING_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  },
+
+  onPostsUpdated(callback) {
+    if (typeof callback !== 'function') return () => {};
+    const handleBroadcast = (event) => {
+      if (event && event.data && event.data.type === 'posts-updated') {
+        callback(event.data);
+      }
+    };
+    const handleStorage = (event) => {
+      if (event && (event.key === SSAGRO_SYNC_PING_KEY || event.key === SSAGRO_STORAGE_KEY)) {
+        callback({ type: 'posts-updated', reason: 'storage', ts: Date.now() });
+      }
+    };
+    if (blogSyncChannel) {
+      blogSyncChannel.addEventListener('message', handleBroadcast);
+    }
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      if (blogSyncChannel) {
+        blogSyncChannel.removeEventListener('message', handleBroadcast);
+      }
+      window.removeEventListener('storage', handleStorage);
+    };
+  },
+
+  async checkApiStatus() {
+    try {
+      const res = await fetch(`/api/posts?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setLocalPosts(data);
+        if (Array.isArray(data)) {
+          this.storageMode = 'api';
+          return true;
+        }
+      }
+    } catch (_) {}
+    if (this.storageMode === 'unknown' || this.storageMode === 'api') {
+      this.storageMode = 'static';
+    }
+    return false;
+  },
+
+  async getPosts() {
+    // 1. Prioridade máxima: API em tempo real (/api/posts) sem cache
+    try {
+      const res = await fetch(`/api/posts?t=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          this.storageMode = 'api';
+          if (data.length > 0) {
+            setLocalPosts(data, false);
+            return data;
+          }
+          // Se o arquivo blog.json do servidor existir mas estiver vazio, retorna vazio
           return data;
         }
       }
     } catch (_) {}
+
+    // 2. Fallback para servidor estático (ex: IIS sem proxy): lê data/blog.json atualizado
+    const hasLocalUnsyncedEdits = (() => {
+      try {
+        return localStorage.getItem(SSAGRO_LOCAL_DIRTY_KEY) === '1';
+      } catch (_) {
+        return false;
+      }
+    })();
+
+    if (!hasLocalUnsyncedEdits) {
+      try {
+        const staticRes = await fetch(`data/blog.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (staticRes.ok) {
+          const staticData = await staticRes.json();
+          if (Array.isArray(staticData) && staticData.length > 0) {
+            this.storageMode = 'static';
+            setLocalPosts(staticData, false);
+            return staticData;
+          }
+        }
+      } catch (_) {}
+    }
+
+    this.storageMode = hasLocalUnsyncedEdits ? 'local' : 'static';
     return getLocalPosts();
   },
 
@@ -223,17 +358,20 @@ const SSAgroBlog = {
     try {
       const res = await fetch(`/api/posts/${encodeURIComponent(key)}/view`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store'
       });
       if (res.ok) {
         const result = await res.json();
         if (result && result.post) {
+          this.storageMode = 'api';
           const all = getLocalPosts();
           const idx = all.findIndex((p) => p.id === result.post.id || p.slug === result.post.slug);
           if (idx !== -1) {
             all[idx] = result.post;
-            setLocalPosts(all);
+            setLocalPosts(all, false);
           }
+          this.notifyChange('view');
           return result.post;
         }
       }
@@ -248,7 +386,8 @@ const SSAgroBlog = {
       } else {
         post.viewsHistory[post.viewsHistory.length - 1] += 1;
       }
-      setLocalPosts(all);
+      setLocalPosts(all, false);
+      this.notifyChange('view');
       return post;
     }
     return null;
@@ -262,24 +401,40 @@ const SSAgroBlog = {
       postData.slug = slugifyText(postData.title) || `noticia-${Date.now()}`;
     }
 
+    if (postData.sourceUrl && !postData.source) {
+      postData.source = inferSourceName(postData.sourceUrl);
+    }
+
     if (isExisting) {
       try {
         const res = await fetch(`/api/posts/${encodeURIComponent(postData.id)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(postData)
+          body: JSON.stringify(postData),
+          cache: 'no-store'
         });
         if (res.ok) {
           const data = await res.json();
+          this.storageMode = 'api';
+          this.lastWriteSynced = true;
           await this.getPosts();
+          this.notifyChange('edit');
           return data.post;
         }
       } catch (_) {}
 
+      this.storageMode = 'local';
+      this.lastWriteSynced = false;
       const idx = all.findIndex((p) => p.id === postData.id);
       if (idx !== -1) {
+        if (postData.featured === true) {
+          all.forEach((p, i) => {
+            if (i !== idx) p.featured = false;
+          });
+        }
         all[idx] = { ...all[idx], ...postData };
-        setLocalPosts(all);
+        setLocalPosts(all, true);
+        this.notifyChange('edit-local');
         return all[idx];
       }
     } else {
@@ -288,6 +443,9 @@ const SSAgroBlog = {
         createdAt: new Date().toISOString().slice(0, 10),
         readTime: '4 min de leitura',
         author: 'Equipe SS Agro',
+        edition: 'SSAGRO 2026 - Parte 2',
+        source: '',
+        sourceUrl: '',
         published: true,
         featured: false,
         views: 0,
@@ -299,17 +457,27 @@ const SSAgroBlog = {
         const res = await fetch('/api/posts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newPost)
+          body: JSON.stringify(newPost),
+          cache: 'no-store'
         });
         if (res.ok) {
           const data = await res.json();
+          this.storageMode = 'api';
+          this.lastWriteSynced = true;
           await this.getPosts();
+          this.notifyChange('create');
           return data.post;
         }
       } catch (_) {}
 
+      this.storageMode = 'local';
+      this.lastWriteSynced = false;
+      if (newPost.featured) {
+        all.forEach((p) => { p.featured = false; });
+      }
       all.unshift(newPost);
-      setLocalPosts(all);
+      setLocalPosts(all, true);
+      this.notifyChange('create-local');
       return newPost;
     }
   },
@@ -317,16 +485,23 @@ const SSAgroBlog = {
   async deletePost(id) {
     try {
       const res = await fetch(`/api/posts/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        cache: 'no-store'
       });
       if (res.ok) {
+        this.storageMode = 'api';
+        this.lastWriteSynced = true;
         await this.getPosts();
+        this.notifyChange('delete');
         return true;
       }
     } catch (_) {}
 
+    this.storageMode = 'local';
+    this.lastWriteSynced = false;
     const all = getLocalPosts().filter((p) => p.id !== id && p.slug !== id);
-    setLocalPosts(all);
+    setLocalPosts(all, true);
+    this.notifyChange('delete-local');
     return true;
   },
 
@@ -386,15 +561,21 @@ const SSAgroBlog = {
       }
     });
 
+    let synced = false;
     try {
-      await fetch('/api/posts', {
+      const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(all)
+        body: JSON.stringify(all),
+        cache: 'no-store'
       });
+      if (res.ok) synced = true;
     } catch (_) {}
 
-    setLocalPosts(all);
+    this.storageMode = synced ? 'api' : 'local';
+    this.lastWriteSynced = synced;
+    setLocalPosts(all, !synced);
+    this.notifyChange('featured');
     return all;
   },
 
@@ -405,28 +586,40 @@ const SSAgroBlog = {
       p.viewsHistory = [0, 0, 0, 0, 0, 0, 0];
     });
 
+    let synced = false;
     try {
-      await fetch('/api/posts', {
+      const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(all)
+        body: JSON.stringify(all),
+        cache: 'no-store'
       });
+      if (res.ok) synced = true;
     } catch (_) {}
 
-    setLocalPosts(all);
+    this.storageMode = synced ? 'api' : 'local';
+    this.lastWriteSynced = synced;
+    setLocalPosts(all, !synced);
+    this.notifyChange('reset-views');
     return all;
   },
 
   async resetToDefaults() {
     const defaults = JSON.parse(JSON.stringify(DEFAULT_BLOG_POSTS));
+    let synced = false;
     try {
-      await fetch('/api/posts', {
+      const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(defaults)
+        body: JSON.stringify(defaults),
+        cache: 'no-store'
       });
+      if (res.ok) synced = true;
     } catch (_) {}
-    setLocalPosts(defaults);
+    this.storageMode = synced ? 'api' : 'local';
+    this.lastWriteSynced = synced;
+    setLocalPosts(defaults, !synced);
+    this.notifyChange('reset-defaults');
     return defaults;
   }
 };

@@ -1,5 +1,40 @@
 [
   {
+    "id": "post-1796130546840",
+    "slug": "plantio-de-soja-chega-a-91-no-brasil-mas-chuvas-no-sul-acendem-alerta",
+    "title": "Plantio de soja chega a 91% no Brasil, mas chuvas no Sul acendem alerta",
+    "subtitle": "Semeadura da safra 2026/27 avança acima do ciclo passado e consolida bom potencial inicial no Cerrado, enquanto excesso hídrico no Sul e déficit de umidade em Rondônia exigem ajustes imediatos no manejo técnico e logístico.",
+    "category": "Clima e Plantio",
+    "edition": "SSAGRO 2026 - Parte 2",
+    "image": "assets/blog-1796130405824-noticia-1.jpg",
+    "createdAt": "2026-12-01",
+    "readTime": "5 min de leitura",
+    "author": "Equipe de Inteligência SS Agro",
+    "source": "Notícias Agrícolas",
+    "sourceUrl": "https://www.noticiasagricolas.com.br/noticias/soja/432145-ag-rural-com-plantio-de-soja-em-91-no-brasil-chuva-no-sul-inspira-atencao.html",
+    "published": false,
+    "featured": true,
+    "views": 3,
+    "viewsHistory": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+    ],
+    "content": [
+      "A semeadura da soja brasileira da temporada 2026/27 entrou em sua reta decisiva com ritmo superior ao histórico recente. Dados consolidados pela consultoria AgRural até a última quinta-feira (26) mostram que 91% da área projetada no país já recebeu as sementes, registrando um salto de cinco pontos percentuais frente aos 86% observados na semana anterior e superando os 89% verificados no mesmo intervalo do ciclo passado. O avanço consistente nas principais fronteiras do Centro-Oeste e do Sudeste projeta um cenário inicial favorável para o estabelecimento das lavouras e reforça a expectativa de colheita dentro de calendários eficientes para a sucessão do milho segunda safra.",
+      "Apesar do vigor vegetativo predominante na maior parte dos estados produtores, o mapa climático brasileiro evidencia contrastes regionais que demandam vigilância técnica constante. Na Região Sul, o excesso acumulado de precipitações somado à baixa incidência de radiação solar acendeu o sinal amarelo no campo. No Rio Grande do Sul, episódios recorrentes de chuvas intensas já ocasionaram perdas pontuais em talhões recém-implantados, enquanto no Paraná a reduzida luminosidade preocupa produtores e agrônomos quanto ao desenvolvimento radicular e à taxa fotossintética das plantas nas fases iniciais.",
+      "No extremo oposto do balanço hídrico, Rondônia figura como o principal ponto de atenção por escassez de chuvas. A irregularidade pluviométrica nesse polo produtivo compromete a uniformidade de germinação e eleva o risco de replantio localizado, pressionando os custos operacionais por hectare em uma temporada já marcada por margens financeiras estreitas. A simultaneidade entre encharcamento no Sul e déficit hídrico no Norte comprova que, mesmo em safras com médias nacionais positivas, o gerenciamento de risco agronômico precisa ser conduzido talhão a talhão.",
+      "Paralelamente à oleaginosa, a implantação do milho verão 2026/27 no Centro-Sul atingiu 97% da área estimada até o dia 26 de novembro, avançando sete pontos percentuais em relação aos 90% da semana anterior, embora ligeiramente abaixo dos 99% anotados há um ano. Os trabalhos remanescentes concentram-se de forma pontual em Minas Gerais e Goiás, indicando que a cultura de primeira safra caminha para o encerramento da semeadura com boa base instalada, mas igualmente suscetível às oscilações climáticas previstas para a transição entre o fim da primavera e o início do verão.",
+      "Para os distribuidores de insumos agrícolas e equipes de assistência técnica, o momento exige postura consultiva ágil e recalibragem imediata dos estoques regionais. Em áreas do Sul afetadas por excesso de umidade e céu encoberto, a pressão de doenças fúngicas — como o mofo-branco, a antracnose e o complexo de manchas foliares — tende a se intensificar precocemente, exigindo reprogramação de aplicações preventivas de fungicidas, manejo de foliares e uso criterioso de fisiológicos para mitigar o estresse metabólico. Já nas praças com veranicos ou baixa umidade, o suporte técnico deve priorizar o monitoramento de pragas de solo e estratégias de proteção de estande.",
+      "Do ponto de vista da gestão rural e da armazenagem de grãos, a heterogeneidade climática deste início de ciclo antecipa um desafio operacional importante para o primeiro trimestre de 2027: a possível concentração ou descompasso na maturação das lavouras. Propriedades e unidades armazenadoras que monitoram de perto a fenologia regional conseguem planejar com antecedência a capacidade de recebimento, o consumo de lenha ou gás para secagem de grãos colhidos com maior teor de umidade e o escalonamento da frota, evitando filas e descontos por avaria ou ardidos na entrega.",
+      "Em um ambiente de custos elevados e alta exigência por eficiência, transformar indicadores semanais de plantio em decisões gerenciais faz diferença direta no resultado final da safra. Produtores e revendas que integram dados climáticos, controle rigoroso de aplicação de insumos e planejamento financeiro preservam o teto produtivo das lavouras e garantem maior previsibilidade operacional diante das instabilidades do tempo."
+    ]
+  },
+  {
     "id": "post-1",
     "slug": "el-nino-agressivo-janela-plantio",
     "title": "El Niño Agressivo no Horizonte: Como a Distribuição de Insumos Deve Orientar a Janela de Plantio",
@@ -12,8 +47,8 @@
     "author": "Equipe de Inteligência Agronômica SS Agro",
     "source": "Notícias Agrícolas",
     "published": true,
-    "featured": true,
-    "views": 493,
+    "featured": false,
+    "views": 494,
     "viewsHistory": [
       58,
       64,
@@ -21,7 +56,7 @@
       68,
       79,
       84,
-      69
+      70
     ],
     "content": [
       "O monitoramento meteorológico global emitiu um dos alertas mais enfáticos dos últimos ciclos: as projeções climáticas atualizadas indicam que o fenômeno El Niño superou 90% de probabilidade de atingir uma intensidade severa, com fortes indicativos de permanência até o primeiro semestre do próximo ano. Essa configuração altera de forma drástica a dinâmica de chuvas no território brasileiro, projetando precipitações excessivas e concentradas na Região Sul, ao mesmo tempo em que eleva substancialmente o risco de estiagens prolongadas, ondas de calor e chuvas irregulares no Centro-Oeste, Norte e Matopiba.",

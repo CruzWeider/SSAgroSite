@@ -103,6 +103,64 @@
       color: var(--ss-cyan);
     }
 
+    .article-meta-item a {
+      color: var(--ss-cyan);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .article-meta-item a:hover {
+      text-decoration: underline;
+    }
+
+    /* Bloco de Fonte Original (Referência da Matéria) */
+    .article-source-box {
+      margin: 30px 0 12px;
+      padding: 18px 22px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 39, 60, 0.72);
+      border: 1px solid rgba(93, 224, 230, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .article-source-box__info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .article-source-box__label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ss-cyan);
+    }
+
+    .article-source-box__name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ss-white);
+    }
+
+    .article-source-box__url {
+      font-size: 0.82rem;
+      color: var(--ss-gray-muted);
+      word-break: break-all;
+      text-decoration: none;
+    }
+
+    .article-source-box__url:hover {
+      color: var(--ss-cyan);
+      text-decoration: underline;
+    }
+
     .article-title {
       font-family: var(--font-display);
       font-size: clamp(2rem, 3.8vw, 3.1rem);
@@ -377,6 +435,32 @@
             <!-- Parágrafos inseridos dinamicamente pelo JavaScript -->
           </div>
 
+          <!-- Referência da Fonte Original (exibida quando informada no painel) -->
+          <div class="article-source-box" id="articleSourceBox" style="display: none;">
+            <div class="article-source-box__info">
+              <span class="article-source-box__label">📰 Fonte Original (Apenas Referência)</span>
+              <span class="article-source-box__name" id="articleSourceBoxName"></span>
+              <a
+                href="#"
+                id="articleSourceBoxUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="article-source-box__url"
+                style="display: none;"
+              ></a>
+            </div>
+            <a
+              href="#"
+              id="articleSourceBoxBtn"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="share-btn"
+              style="display: none; white-space: nowrap;"
+            >
+              <span>🔗 Acessar Matéria Original ↗</span>
+            </a>
+          </div>
+
           <!-- Destaque Institucional SS Agro -->
           <div class="article-cta-box">
             <div class="article-cta-box__text">
@@ -512,7 +596,7 @@
     <span>💬 Falar com Especialista</span>
   </a>
 
-  <script src="blog-data.js?v=20"></script>
+  <script src="blog-data.js?v=31"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       // 1. Barra de progresso de leitura no topo e Botão Voltar ao Topo
@@ -612,9 +696,50 @@
 
       const sourceWrapper = document.getElementById('articleSourceWrapper');
       const sourceEl = document.getElementById('articleSource');
-      if (sourceWrapper && sourceEl && post.source) {
-        sourceEl.textContent = `Fonte: ${post.source}`;
+      const sourceBox = document.getElementById('articleSourceBox');
+      const sourceBoxName = document.getElementById('articleSourceBoxName');
+      const sourceBoxUrl = document.getElementById('articleSourceBoxUrl');
+      const sourceBoxBtn = document.getElementById('articleSourceBoxBtn');
+
+      const rawSourceUrl = (post.sourceUrl || '').trim();
+      const safeSourceUrl = /^https?:\/\//i.test(rawSourceUrl) ? rawSourceUrl : '';
+      let sourceLabel = (post.source || '').trim();
+      if (!sourceLabel && safeSourceUrl && window.SSAgroBlog && typeof window.SSAgroBlog.inferSourceName === 'function') {
+        sourceLabel = window.SSAgroBlog.inferSourceName(safeSourceUrl);
+      }
+
+      if (sourceWrapper && sourceEl && (sourceLabel || safeSourceUrl)) {
+        sourceEl.innerHTML = '';
+        if (safeSourceUrl) {
+          const link = document.createElement('a');
+          link.href = safeSourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.title = 'Abrir fonte original da notícia em nova aba';
+          link.textContent = `Fonte: ${sourceLabel || safeSourceUrl} ↗`;
+          sourceEl.appendChild(link);
+        } else {
+          sourceEl.textContent = `Fonte: ${sourceLabel}`;
+        }
         sourceWrapper.style.display = 'inline-flex';
+      }
+
+      if (sourceBox && (sourceLabel || safeSourceUrl)) {
+        if (sourceBoxName) {
+          sourceBoxName.textContent = sourceLabel || 'Portal de Referência';
+        }
+        if (safeSourceUrl) {
+          if (sourceBoxUrl) {
+            sourceBoxUrl.href = safeSourceUrl;
+            sourceBoxUrl.textContent = safeSourceUrl;
+            sourceBoxUrl.style.display = 'inline';
+          }
+          if (sourceBoxBtn) {
+            sourceBoxBtn.href = safeSourceUrl;
+            sourceBoxBtn.style.display = 'inline-flex';
+          }
+        }
+        sourceBox.style.display = 'flex';
       }
 
       const imgEl = document.getElementById('articleImage');

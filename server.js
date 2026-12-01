@@ -335,16 +335,23 @@ const server = http.createServer(async (req, res) => {
       title: payload.title || 'Nova Notícia SS Agro',
       subtitle: payload.subtitle || '',
       category: payload.category || 'Análises de Mercado',
+      edition: payload.edition || 'SSAGRO 2026 - Parte 2',
       image: payload.image || 'assets/blog-1.jpg',
       createdAt: payload.createdAt || now.toISOString().split('T')[0],
       readTime: payload.readTime || '4 min de leitura',
       author: payload.author || 'Equipe SS Agro',
+      source: payload.source || '',
+      sourceUrl: payload.sourceUrl || '',
       published: payload.published !== false,
       featured: Boolean(payload.featured),
       views: parseInt(payload.views, 10) || 0,
       viewsHistory: Array.isArray(payload.viewsHistory) ? payload.viewsHistory : [0, 0, 0, 0, 0, 0, parseInt(payload.views, 10) || 0],
       content: payload.content || []
     };
+
+    if (newPost.featured) {
+      posts.forEach((p) => { p.featured = false; });
+    }
 
     posts.unshift(newPost);
     savePosts(posts);
@@ -380,6 +387,11 @@ const server = http.createServer(async (req, res) => {
 
     for (let i = 0; i < posts.length; i++) {
       if (posts[i].id === targetId || posts[i].slug === targetId) {
+        if (payload.featured === true) {
+          posts.forEach((p, idx) => {
+            if (idx !== i) p.featured = false;
+          });
+        }
         posts[i] = { ...posts[i], ...payload, id: posts[i].id };
         savePosts(posts);
         return sendJson(res, { ok: true, post: posts[i] });

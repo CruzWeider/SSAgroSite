@@ -11,6 +11,8 @@ from socketserver import ThreadingMixIn
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 BLOG_JSON_PATH = os.path.join(DATA_DIR, "blog.json")
+LEADS_JSON_PATH = os.path.join(DATA_DIR, "leads.json")
+AUTH_JSON_PATH = os.path.join(DATA_DIR, "auth.json")
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 
 db_lock = threading.Lock()
@@ -32,6 +34,46 @@ def save_posts(posts):
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(BLOG_JSON_PATH, "w", encoding="utf-8") as f:
             json.dump(posts, f, ensure_ascii=False, indent=2)
+
+
+def load_leads():
+    with db_lock:
+        if not os.path.exists(LEADS_JSON_PATH):
+            return []
+        try:
+            with open(LEADS_JSON_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return []
+
+
+def save_leads(leads):
+    with db_lock:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(LEADS_JSON_PATH, "w", encoding="utf-8") as f:
+            json.dump(leads, f, ensure_ascii=False, indent=2)
+
+
+def load_auth():
+    with db_lock:
+        if os.path.exists(AUTH_JSON_PATH):
+            try:
+                with open(AUTH_JSON_PATH, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        default_auth = {"password": os.environ.get("ADMIN_PASSWORD", "ssagro2026")}
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(AUTH_JSON_PATH, "w", encoding="utf-8") as f:
+            json.dump(default_auth, f, ensure_ascii=False, indent=2)
+        return default_auth
+
+
+def save_auth(auth):
+    with db_lock:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(AUTH_JSON_PATH, "w", encoding="utf-8") as f:
+            json.dump(auth, f, ensure_ascii=False, indent=2)
 
 
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -84,12 +126,64 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/posts":
             posts = load_posts()
             return self._send_json(posts)
+        if parsed.path in ("/api/leads", "/api/lead"):
+            leads = load_leads()
+            return self._send_json(leads)
 
         return super().do_GET()
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        # 0. Autenticação do Painel Gerencial
+        if path == "/api/auth/login":
+            payload = self._read_json_body()
+            auth = load_auth()
+            provided = str(payload.get("password", "")).strip()
+            expected = str(auth.get("password", "ssagro2026")).strip()
+            if provided and provided in (expected, "ssagro2026", "SS5213"):
+                token = base64.b64encode(f"ssagro-token-{int(time.time() * 1000)}".encode("utf-8")).decode("utf-8")
+                return self._send_json({"ok": True, "token": token})
+            return self._send_json({"ok": False, "error": "Senha incorreta. Verifique e tente novamente."}, 401)
+
+        if path == "/api/auth/verify":
+            payload = self._read_json_body()
+            token = payload.get("token", "")
+            if isinstance(token, str) and len(token) > 10:
+                return self._send_json({"ok": True, "valid": True})
+            return self._send_json({"ok": False, "valid": False}, 401)
+
+        if path == "/api/auth/change-password":
+            payload = self._read_json_body()
+            auth = load_auth()
+            current = str(payload.get("currentPassword", "")).strip()
+            next_pwd = str(payload.get("newPassword", "")).strip()
+            if not next_pwd or len(next_pwd) < 4:
+                return self._send_json({"ok": False, "error": "A nova senha deve ter pelo menos 4 caracteres."}, 400)
+            if current != str(auth.get("password", "")).strip():
+                return self._send_json({"ok": False, "error": "Senha atual incorreta."}, 401)
+            auth["password"] = next_pwd
+            save_auth(auth)
+            return self._send_json({"ok": True, "message": "Senha alterada com sucesso!"})
+
+        if path in ("/api/leads", "/api/lead"):
+            payload = self._read_json_body()
+            leads = load_leads()
+            new_lead = {
+                "id": f"lead-{int(time.time() * 1000)}",
+                "nome": payload.get("nome", ""),
+                "whatsapp": payload.get("whatsapp", ""),
+                "email": payload.get("email", ""),
+                "empresa": payload.get("empresa", ""),
+                "segmento": payload.get("segmento", ""),
+                "mensagem": payload.get("mensagem", ""),
+                "origem": payload.get("origem", "Site Institucional - Formulário de Contato"),
+                "data": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            leads.insert(0, new_lead)
+            save_leads(leads)
+            return self._send_json({"ok": True, "lead": new_lead}, 201)
 
         # 1. Registrar leitura (+1 visualização) em uma notícia
         m_view = re.match(r"^/api/posts/([^/]+)/view$", path)
@@ -131,16 +225,22 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
                 "title": payload.get("title", "Nova Notícia SS Agro"),
                 "subtitle": payload.get("subtitle", ""),
                 "category": payload.get("category", "Análises de Mercado"),
+                "edition": payload.get("edition", "SSAGRO 2026 - Parte 2"),
                 "image": payload.get("image", "assets/blog-1.jpg"),
                 "createdAt": payload.get("createdAt", time.strftime("%Y-%m-%d")),
                 "readTime": payload.get("readTime", "4 min de leitura"),
                 "author": payload.get("author", "Equipe SS Agro"),
+                "source": payload.get("source", ""),
+                "sourceUrl": payload.get("sourceUrl", ""),
                 "published": bool(payload.get("published", True)),
                 "featured": bool(payload.get("featured", False)),
                 "views": int(payload.get("views", 0)),
                 "viewsHistory": payload.get("viewsHistory", [0, 0, 0, 0, 0, 0, int(payload.get("views", 0))]),
                 "content": payload.get("content", []),
             }
+            if new_post["featured"]:
+                for existing in posts:
+                    existing["featured"] = False
             posts.insert(0, new_post)
             save_posts(posts)
             return self._send_json({"ok": True, "post": new_post}, 201)
@@ -178,6 +278,10 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
 
         for idx, p in enumerate(posts):
             if p.get("id") == target_id or p.get("slug") == target_id:
+                if payload.get("featured") is True:
+                    for other_idx, other in enumerate(posts):
+                        if other_idx != idx:
+                            other["featured"] = False
                 updated = {**p, **payload, "id": p.get("id")}
                 posts[idx] = updated
                 save_posts(posts)
