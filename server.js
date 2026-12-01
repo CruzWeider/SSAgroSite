@@ -2,8 +2,23 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT, 10) || 8080;
+const activeTokens = new Set();
+
+function extractBearerToken(req) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return String(req.headers['x-admin-token'] || '').trim();
+}
+
+function isAuthorized(req) {
+  const token = extractBearerToken(req);
+  return Boolean(token) && activeTokens.has(token);
+}
 const BASE_DIR = __dirname;
 const DATA_DIR = path.join(BASE_DIR, 'data');
 const BLOG_JSON_PATH = path.join(DATA_DIR, 'blog.json');
@@ -224,8 +239,10 @@ const server = http.createServer(async (req, res) => {
     const payload = await parseJsonBody(req);
     const auth = loadAuth();
     const provided = (payload.password || '').trim();
-    if (provided && (provided === auth.password.trim() || provided === 'ssagro2026' || provided === 'SS5213')) {
-      const token = Buffer.from(`ssagro-token-${Date.now()}`).toString('base64');
+    const expected = String(auth.password || '').trim();
+    if (provided && expected && provided === expected) {
+      const token = crypto.randomBytes(32).toString('hex');
+      activeTokens.add(token);
       return sendJson(res, { ok: true, token });
     }
     return sendJson(res, { ok: false, error: 'Senha incorreta. Verifique e tente novamente.' }, 401);
@@ -234,8 +251,8 @@ const server = http.createServer(async (req, res) => {
   // POST /api/auth/verify
   if (req.method === 'POST' && pathname === '/api/auth/verify') {
     const payload = await parseJsonBody(req);
-    const token = payload.token || '';
-    if (token && typeof token === 'string' && token.length > 10) {
+    const token = String(payload.token || extractBearerToken(req) || '').trim();
+    if (token && activeTokens.has(token)) {
       return sendJson(res, { ok: true, valid: true });
     }
     return sendJson(res, { ok: false, valid: false }, 401);
@@ -251,12 +268,15 @@ const server = http.createServer(async (req, res) => {
     if (!next || next.length < 4) {
       return sendJson(res, { ok: false, error: 'A nova senha deve ter pelo menos 4 caracteres.' }, 400);
     }
-    if (current !== auth.password.trim()) {
+    if (current !== String(auth.password || '').trim()) {
       return sendJson(res, { ok: false, error: 'Senha atual incorreta.' }, 401);
     }
 
     auth.password = next;
     saveAuth(auth);
+    const currentToken = extractBearerToken(req);
+    activeTokens.clear();
+    if (currentToken) activeTokens.add(currentToken);
     return sendJson(res, { ok: true, message: 'Senha alterada com sucesso!' });
   }
 
@@ -266,8 +286,11 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, posts);
   }
 
-  // GET /api/leads
+  // GET /api/leads (protegido — exige login de administrador)
   if (req.method === 'GET' && (pathname === '/api/leads' || pathname === '/api/lead')) {
+    if (!isAuthorized(req)) {
+      return sendJson(res, { ok: false, error: 'Não autorizado. Faça login no painel administrativo.' }, 401);
+    }
     const leads = loadLeads();
     return sendJson(res, leads);
   }

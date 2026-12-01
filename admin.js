@@ -167,12 +167,33 @@ document.addEventListener('DOMContentLoaded', async () => {
       const password = (adminPasswordInput.value || '').trim();
       if (!password) return;
 
+      const submitBtn = adminLoginForm.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Entrando...';
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password })
+          body: JSON.stringify({ password }),
+          signal: controller.signal
         });
+        clearTimeout(timeoutId);
+
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          loginErrorMessage.textContent =
+            'Servidor da API (/api/auth/login) indisponível. Verifique se o serviço SSAgroBlogAPI está rodando na VM.';
+          loginErrorMessage.style.display = 'block';
+          return;
+        }
+
         const data = await res.json();
         if (res.ok && data.ok) {
           setAuthenticated(data.token);
@@ -185,13 +206,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           adminPasswordInput.select();
         }
       } catch (err) {
-        if (password === 'ssagro2026') {
-          setAuthenticated('local-token');
-          showToast('👋 Bem-vindo ao Painel SS Agro!');
-          await loadAndRenderDashboard();
-        } else {
-          loginErrorMessage.textContent = 'Senha incorreta. Tente novamente.';
-          loginErrorMessage.style.display = 'block';
+        clearTimeout(timeoutId);
+        loginErrorMessage.textContent =
+          'Não foi possível conectar ao servidor da API. Verifique se o serviço SSAgroBlogAPI está rodando na VM.';
+        loginErrorMessage.style.display = 'block';
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
         }
       }
     });
@@ -253,9 +275,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const newPassword = newPasswordInput.value.trim();
 
       try {
+        const token = sessionStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY) || '';
         const res = await fetch('/api/auth/change-password', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
           body: JSON.stringify({ currentPassword, newPassword })
         });
         const data = await res.json();

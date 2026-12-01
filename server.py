@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -16,6 +17,7 @@ AUTH_JSON_PATH = os.path.join(DATA_DIR, "auth.json")
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 
 db_lock = threading.Lock()
+active_tokens = set()
 
 
 def load_posts():
@@ -96,7 +98,7 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         super().end_headers()
 
     def do_OPTIONS(self):
@@ -121,12 +123,25 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _extract_bearer_token(self):
+        auth_header = (self.headers.get("Authorization") or "").strip()
+        if auth_header.lower().startswith("bearer "):
+            return auth_header[7:].strip()
+        return (self.headers.get("X-Admin-Token") or "").strip()
+
+    def _is_authorized(self):
+        token = self._extract_bearer_token()
+        with db_lock:
+            return bool(token) and token in active_tokens
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/posts":
             posts = load_posts()
             return self._send_json(posts)
         if parsed.path in ("/api/leads", "/api/lead"):
+            if not self._is_authorized():
+                return self._send_json({"ok": False, "error": "Não autorizado. Faça login no painel administrativo."}, 401)
             leads = load_leads()
             return self._send_json(leads)
 
@@ -141,16 +156,20 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
             payload = self._read_json_body()
             auth = load_auth()
             provided = str(payload.get("password", "")).strip()
-            expected = str(auth.get("password", "ssagro2026")).strip()
-            if provided and provided in (expected, "ssagro2026", "SS5213"):
-                token = base64.b64encode(f"ssagro-token-{int(time.time() * 1000)}".encode("utf-8")).decode("utf-8")
+            expected = str(auth.get("password", "")).strip()
+            if provided and expected and secrets.compare_digest(provided, expected):
+                token = secrets.token_urlsafe(32)
+                with db_lock:
+                    active_tokens.add(token)
                 return self._send_json({"ok": True, "token": token})
             return self._send_json({"ok": False, "error": "Senha incorreta. Verifique e tente novamente."}, 401)
 
         if path == "/api/auth/verify":
             payload = self._read_json_body()
-            token = payload.get("token", "")
-            if isinstance(token, str) and len(token) > 10:
+            token = str(payload.get("token", "") or self._extract_bearer_token()).strip()
+            with db_lock:
+                valid = bool(token) and token in active_tokens
+            if valid:
                 return self._send_json({"ok": True, "valid": True})
             return self._send_json({"ok": False, "valid": False}, 401)
 
@@ -161,10 +180,16 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
             next_pwd = str(payload.get("newPassword", "")).strip()
             if not next_pwd or len(next_pwd) < 4:
                 return self._send_json({"ok": False, "error": "A nova senha deve ter pelo menos 4 caracteres."}, 400)
-            if current != str(auth.get("password", "")).strip():
+            expected = str(auth.get("password", "")).strip()
+            if not current or not expected or not secrets.compare_digest(current, expected):
                 return self._send_json({"ok": False, "error": "Senha atual incorreta."}, 401)
             auth["password"] = next_pwd
             save_auth(auth)
+            current_token = self._extract_bearer_token()
+            with db_lock:
+                active_tokens.clear()
+                if current_token:
+                    active_tokens.add(current_token)
             return self._send_json({"ok": True, "message": "Senha alterada com sucesso!"})
 
         if path in ("/api/leads", "/api/lead"):
