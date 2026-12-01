@@ -898,6 +898,37 @@
       gap: 16px;
     }
 
+    .api-status-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .api-status-banner--online {
+      display: flex;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #a7f3d0;
+    }
+
+    .api-status-banner--offline {
+      display: flex;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .api-status-banner strong {
+      color: var(--ss-white);
+    }
+
     @media (max-width: 720px) {
       .kpi-grid,
       .form-grid {
@@ -994,6 +1025,12 @@
 
   <main class="admin-main">
     <div class="container">
+      <!-- Status de Sincronização em Tempo Real com o Servidor -->
+      <div class="api-status-banner" id="apiStatusBanner" role="status" aria-live="polite">
+        <div id="apiStatusText"></div>
+        <div id="apiStatusActions" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+      </div>
+
       <!-- ====================================================================
            1. INDICADORES EXECUTIVOS (KPIs DE LEITURA E PUBLICAÇÃO)
            ==================================================================== -->
@@ -1283,6 +1320,29 @@
           </div>
         </div>
 
+        <!-- Fonte Original (Referência da Matéria) -->
+        <div class="form-grid">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="postSourceInput">Fonte Original (Nome do Portal)</label>
+            <input
+              type="text"
+              id="postSourceInput"
+              class="admin-input"
+              placeholder="Ex: Notícias Agrícolas, AgRural, Canal Rural..."
+            />
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="postSourceUrlInput">Link da Fonte Original (Apenas Referência)</label>
+            <input
+              type="url"
+              id="postSourceUrlInput"
+              class="admin-input"
+              placeholder="https://www.noticiasagricolas.com.br/noticias/..."
+            />
+          </div>
+        </div>
+
         <!-- Seleção ou Upload da Imagem de Capa -->
         <div class="form-group">
           <label for="postImageInput">Imagem de Capa da Notícia *</label>
@@ -1471,7 +1531,7 @@
     <span aria-hidden="true">↑</span>
   </button>
 
-  <script src="blog-data.js?v=30"></script>
-  <script src="admin.js?v=30"></script>
+  <script src="blog-data.js?v=31"></script>
+  <script src="admin.js?v=31"></script>
 </body>
 </html>

@@ -73,12 +73,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   const postReadTimeInput = document.getElementById('postReadTimeInput');
   const autoCalcBadge = null;
   const postViewsInput = document.getElementById('postViewsInput');
+  const postSourceInput = document.getElementById('postSourceInput');
+  const postSourceUrlInput = document.getElementById('postSourceUrlInput');
   const postImageInput = document.getElementById('postImageInput');
   const uploadImageFile = document.getElementById('uploadImageFile');
   const postContentInput = document.getElementById('postContentInput');
   const postPublishedCheckbox = document.getElementById('postPublishedCheckbox');
   const postFeaturedCheckbox = document.getElementById('postFeaturedCheckbox');
   const presetImgBtns = document.querySelectorAll('.preset-img-btn');
+
+  const apiStatusBanner = document.getElementById('apiStatusBanner');
+  const apiStatusText = document.getElementById('apiStatusText');
+  const apiStatusActions = document.getElementById('apiStatusActions');
 
   const adminToast = document.getElementById('adminToast');
 
@@ -267,13 +273,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  function showToast(msg) {
+  function showToast(msg, duration = 3200) {
     if (!adminToast) return;
     adminToast.textContent = msg;
     adminToast.classList.add('show');
-    setTimeout(() => {
+    clearTimeout(adminToast._timer);
+    adminToast._timer = setTimeout(() => {
       adminToast.classList.remove('show');
-    }, 2600);
+    }, duration);
+  }
+
+  function downloadBlogJson() {
+    const blob = new Blob([JSON.stringify(allPosts, null, 2)], {
+      type: 'application/json;charset=utf-8;'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'blog.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📦 Arquivo blog.json baixado! Envie para a pasta data/ no servidor.');
+  }
+
+  function renderApiStatusBanner() {
+    if (!apiStatusBanner || !apiStatusText || !apiStatusActions) return;
+    const mode = window.SSAgroBlog ? window.SSAgroBlog.storageMode : 'unknown';
+
+    if (mode === 'api') {
+      apiStatusBanner.className = 'api-status-banner api-status-banner--online';
+      apiStatusText.innerHTML =
+        '🟢 <strong>Sincronização em Tempo Real Ativa:</strong> Todas as notícias criadas ou editadas aqui são salvas no servidor e atualizadas automaticamente no site principal.';
+      apiStatusActions.innerHTML = '';
+    } else {
+      apiStatusBanner.className = 'api-status-banner api-status-banner--offline';
+      apiStatusText.innerHTML =
+        '🟠 <strong>Atenção — Servidor API (/api/posts) indisponível neste ambiente:</strong> O servidor web (IIS) está servindo apenas arquivos estáticos, sem o proxy reverso para o servidor do blog. Alterações feitas aqui ficam salvas <strong>apenas neste navegador</strong> até que o Proxy Reverso (/api/* → 127.0.0.1:8080) seja ativado no IIS ou o arquivo <code>data/blog.json</code> seja atualizado no servidor.';
+      apiStatusActions.innerHTML = `
+        <button type="button" class="icon-btn icon-btn--warning" id="downloadBlogJsonBtn" title="Baixar data/blog.json atualizado para subir manualmente no servidor">
+          <span>📦 Baixar data/blog.json</span>
+        </button>
+      `;
+      const dlBtn = document.getElementById('downloadBlogJsonBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', downloadBlogJson);
+      }
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -281,6 +326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
    * -------------------------------------------------------------------------- */
   async function loadAndRenderDashboard() {
     allPosts = await window.SSAgroBlog.getPosts();
+    renderApiStatusBanner();
     renderKPIs();
     renderRankingBars();
     renderColumnCanvasChart();
@@ -653,6 +699,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                   </div>
                   <div class="post-cell-sub">
                     Por ${post.author || 'Equipe SS Agro'} • <span style="color: var(--ss-cyan); font-weight: 600;">⏱️ ${readTime}</span>
+                    ${
+                      post.sourceUrl && /^https?:\/\//i.test(post.sourceUrl)
+                        ? ` • <a href="${post.sourceUrl.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" style="color: #7dd3fc; text-decoration: none;" title="Abrir fonte original da matéria">📰 ${post.source || window.SSAgroBlog.inferSourceName(post.sourceUrl) || 'Fonte'} ↗</a>`
+                        : post.source
+                          ? ` • <span>📰 ${post.source}</span>`
+                          : ''
+                    }
                   </div>
                 </div>
               </div>
@@ -831,6 +884,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  if (postSourceUrlInput && postSourceInput) {
+    const syncSourceFromUrl = () => {
+      const urlVal = (postSourceUrlInput.value || '').trim();
+      if (urlVal && !(postSourceInput.value || '').trim() && window.SSAgroBlog && typeof window.SSAgroBlog.inferSourceName === 'function') {
+        const inferred = window.SSAgroBlog.inferSourceName(urlVal);
+        if (inferred) {
+          postSourceInput.value = inferred;
+        }
+      }
+    };
+    postSourceUrlInput.addEventListener('blur', syncSourceFromUrl);
+    postSourceUrlInput.addEventListener('change', syncSourceFromUrl);
+  }
+
   function openModalForNew() {
     modalTitle.textContent = '✨ Criar Nova Notícia para o Site';
     postIdInput.value = '';
@@ -841,11 +908,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     postDateInput.value = new Date().toISOString().slice(0, 10);
     if (postEditionInput) postEditionInput.value = 'SSAGRO 2026 - Parte 2';
     postViewsInput.value = '0';
+    if (postSourceInput) postSourceInput.value = '';
+    if (postSourceUrlInput) postSourceUrlInput.value = '';
     postImageInput.value = 'assets/blog-1.jpg';
     postContentInput.value = '';
     postReadTimeInput.value = '4 min de leitura';
     postPublishedCheckbox.checked = true;
     postFeaturedCheckbox.checked = false;
+    postModalBackdrop.setAttribute('aria-hidden', 'false');
     postModalBackdrop.classList.add('open');
   }
 
@@ -859,6 +929,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     postDateInput.value = post.createdAt || new Date().toISOString().slice(0, 10);
     if (postEditionInput) postEditionInput.value = post.edition || 'SSAGRO 2026 - Parte 2';
     postViewsInput.value = parseInt(post.views, 10) || 0;
+    if (postSourceInput) postSourceInput.value = post.source || '';
+    if (postSourceUrlInput) postSourceUrlInput.value = post.sourceUrl || '';
     postImageInput.value = post.image || 'assets/blog-1.jpg';
     postContentInput.value = Array.isArray(post.content)
       ? post.content.join('\n\n')
@@ -868,11 +940,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       estimateReadTime(post.content, post.title, post.subtitle);
     postPublishedCheckbox.checked = post.published !== false;
     postFeaturedCheckbox.checked = Boolean(post.featured);
+    postModalBackdrop.setAttribute('aria-hidden', 'false');
     postModalBackdrop.classList.add('open');
   }
 
   function closeModal() {
     postModalBackdrop.classList.remove('open');
+    postModalBackdrop.setAttribute('aria-hidden', 'true');
   }
 
   const previewModalTopBtn = document.getElementById('previewModalTopBtn');
@@ -897,6 +971,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       postSubtitleInput.value
     );
 
+    const rawSourceUrl = postSourceUrlInput ? (postSourceUrlInput.value || '').trim() : '';
+    const rawSourceName =
+      (postSourceInput ? (postSourceInput.value || '').trim() : '') ||
+      (rawSourceUrl && window.SSAgroBlog.inferSourceName ? window.SSAgroBlog.inferSourceName(rawSourceUrl) : '');
+
     const previewData = {
       id: postIdInput.value || `preview-${Date.now()}`,
       slug: 'preview',
@@ -910,6 +989,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       createdAt: postDateInput.value || new Date().toISOString().slice(0, 10),
       readTime: (postReadTimeInput.value || '').trim() || calculatedTime,
       views: Math.max(0, parseInt(postViewsInput.value, 10) || 0),
+      source: rawSourceName,
+      sourceUrl: rawSourceUrl,
       image: (postImageInput.value || '').trim() || 'assets/blog-1.jpg',
       published: true,
       featured: postFeaturedCheckbox.checked,
@@ -988,6 +1069,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       postSubtitleInput.value
     );
 
+    const rawSourceUrl = postSourceUrlInput ? (postSourceUrlInput.value || '').trim() : '';
+    const rawSourceName =
+      (postSourceInput ? (postSourceInput.value || '').trim() : '') ||
+      (rawSourceUrl && window.SSAgroBlog.inferSourceName ? window.SSAgroBlog.inferSourceName(rawSourceUrl) : '');
+
     const payload = {
       id: postIdInput.value || undefined,
       title: postTitleInput.value.trim(),
@@ -998,6 +1084,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       createdAt: postDateInput.value || new Date().toISOString().slice(0, 10),
       readTime: postReadTimeInput.value.trim() || calculatedTime,
       views: Math.max(0, parseInt(postViewsInput.value, 10) || 0),
+      source: rawSourceName,
+      sourceUrl: rawSourceUrl,
       image: postImageInput.value.trim() || 'assets/blog-1.jpg',
       published: postPublishedCheckbox.checked,
       featured: postFeaturedCheckbox.checked,
@@ -1007,7 +1095,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     await window.SSAgroBlog.savePost(payload);
     closeModal();
     await loadAndRenderDashboard();
-    showToast('💾 Notícia salva e atualizada com sucesso!');
+    if (window.SSAgroBlog.lastWriteSynced === false) {
+      showToast('⚠️ Salvo apenas localmente! API /api/posts indisponível no servidor — use "Baixar data/blog.json" ou ative o Proxy no IIS.', 5200);
+    } else {
+      showToast('💾 Notícia salva e publicada em tempo real no site!');
+    }
   });
 
   /* --------------------------------------------------------------------------
@@ -1031,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (exportCsvBtn) {
     exportCsvBtn.addEventListener('click', () => {
-      const headers = ['Posicao', 'Titulo', 'Categoria', 'Data', 'Leituras', 'Status'];
+      const headers = ['Posicao', 'Titulo', 'Categoria', 'Data', 'Leituras', 'Status', 'Fonte', 'LinkFonte'];
       const sorted = [...allPosts].sort(
         (a, b) => (parseInt(b.views, 10) || 0) - (parseInt(a.views, 10) || 0)
       );
@@ -1041,7 +1133,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         `"${p.category || ''}"`,
         p.createdAt || '',
         parseInt(p.views, 10) || 0,
-        p.published !== false ? 'Publicada' : 'Oculta'
+        p.published !== false ? 'Publicada' : 'Oculta',
+        `"${(p.source || '').replace(/"/g, '""')}"`,
+        `"${(p.sourceUrl || '').replace(/"/g, '""')}"`
       ]);
 
       const csvContent =
@@ -1106,6 +1200,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     });
   }
+
+  // Sincronização em tempo real do painel (leituras e edições em outras abas)
+  if (window.SSAgroBlog && typeof window.SSAgroBlog.onPostsUpdated === 'function') {
+    window.SSAgroBlog.onPostsUpdated(() => {
+      if (!postModalBackdrop || !postModalBackdrop.classList.contains('open')) {
+        loadAndRenderDashboard();
+      }
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && (!postModalBackdrop || !postModalBackdrop.classList.contains('open'))) {
+      loadAndRenderDashboard();
+    }
+  });
 
   // Inicializa o painel
   await loadAndRenderDashboard();
