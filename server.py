@@ -398,6 +398,7 @@ class SSAgroHTTPRequestHandler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.chdir(BASE_DIR)
-    server = ThreadingHTTPServer(("0.0.0.0", 8080), SSAgroHTTPRequestHandler)
-    print("Servidor SS Agro + API do Blog rodando em http://localhost:8080")
+    port = int(os.environ.get("PORT", 8085))
+    server = ThreadingHTTPServer(("0.0.0.0", port), SSAgroHTTPRequestHandler)
+    print(f"Servidor SS Agro + API do Blog rodando em http://localhost:{port}")
     server.serve_forever()

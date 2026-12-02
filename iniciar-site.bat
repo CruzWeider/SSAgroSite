@@ -2,13 +2,13 @@
 chcp 65001 > nul
 title Servidor Local - Novo Site SS Agro
 cd /d "%~dp0"
-set PORT=8080
+set PORT=8085
 echo ============================================================================
 echo   SS AGRO - NOVO SITE INSTITUCIONAL
-echo   Iniciando servidor local em: http://localhost:8080
+echo   Iniciando servidor local em: http://localhost:8085
 echo ============================================================================
 echo.
-start http://localhost:8080
+start http://localhost:8085
 
 where node >nul 2>nul
 if %ERRORLEVEL% equ 0 (

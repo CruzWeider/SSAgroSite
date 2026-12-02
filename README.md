@@ -28,5 +28,5 @@ Site institucional moderno da **SS Agro Sistemas de Gestão (SS-Agro ERP)**, des
    python server.py
    ```
 3. Acesse no navegador:
-   - **Site Principal:** `http://localhost:8080`
-   - **Painel Gerencial do Blog:** `http://localhost:8080/admin.html`
+   - **Site Principal:** `http://localhost:8085`
+   - **Painel Gerencial do Blog:** `http://localhost:8085/admin.html`

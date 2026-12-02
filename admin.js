@@ -334,7 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       apiStatusBanner.className = 'api-status-banner api-status-banner--offline';
       apiStatusText.innerHTML =
-        '🟠 <strong>Atenção — Servidor API (/api/posts) indisponível neste ambiente:</strong> O servidor web (IIS) está servindo apenas arquivos estáticos, sem o proxy reverso para o servidor do blog. Alterações feitas aqui ficam salvas <strong>apenas neste navegador</strong> até que o Proxy Reverso (/api/* → 127.0.0.1:8080) seja ativado no IIS ou o arquivo <code>data/blog.json</code> seja atualizado no servidor.';
+        '🟠 <strong>Atenção — Servidor API (/api/posts) indisponível neste ambiente:</strong> O servidor web (IIS) está servindo apenas arquivos estáticos, sem o proxy reverso para o servidor do blog. Alterações feitas aqui ficam salvas <strong>apenas neste navegador</strong> até que o Proxy Reverso (/api/* → 127.0.0.1:8085) seja ativado no IIS ou o arquivo <code>data/blog.json</code> seja atualizado no servidor.';
       apiStatusActions.innerHTML = `
         <button type="button" class="icon-btn icon-btn--warning" id="downloadBlogJsonBtn" title="Baixar data/blog.json atualizado para subir manualmente no servidor">
           <span>📦 Baixar data/blog.json</span>

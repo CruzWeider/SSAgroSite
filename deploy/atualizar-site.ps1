@@ -4,7 +4,7 @@
   ============================================================================
   Explicação simples:
   1. Faz um BACKUP completo da pasta atual do site.
-  2. Para a API antiga (serviço NSSM, tarefa agendada ou processo na porta 8080).
+  2. Para a API antiga (serviço NSSM, tarefa agendada ou processo na porta 8085).
   3. Copia os arquivos novos para C:\inetpub\wwwroot\ssagro
      - NÃO apaga nada que já existe no servidor.
      - NÃO sobrescreve data\auth.json (senha) nem data\leads.json (contatos).
@@ -61,7 +61,7 @@ robocopy $Destino $destBackup /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { Escrever 'ERRO no backup. Nada foi alterado.' Red; exit 1 }
 Escrever '      Backup concluído.' Green
 
-# 2. Parar a API antiga (serviço, tarefa agendada ou porta 8080) -------------
+# 2. Parar a API antiga (serviço, tarefa agendada ou porta 8085) -------------
 Escrever '[2/5] Parando instâncias antigas da API (se houver) ...' Yellow
 $servico = Get-Service -Name $NomeServico -ErrorAction SilentlyContinue
 if ($servico -and $servico.Status -eq 'Running') {
@@ -71,8 +71,8 @@ $tarefa = Get-ScheduledTask -TaskName $NomeServico -ErrorAction SilentlyContinue
 if ($tarefa -and $tarefa.State -eq 'Running') {
   Stop-ScheduledTask -TaskName $NomeServico -ErrorAction SilentlyContinue
 }
-$conns8080 = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
-foreach ($c in $conns8080) {
+$conns8085 = Get-NetTCPConnection -LocalPort 8085 -State Listen -ErrorAction SilentlyContinue
+foreach ($c in $conns8085) {
   if ($c.OwningProcess -gt 4) {
     Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue
   }
@@ -101,7 +101,7 @@ foreach ($arq in 'auth.json', 'leads.json') {
 Escrever '      Arquivos atualizados.' Green
 
 # 4. Configurar e iniciar a API do Blog/Painel -------------------------------
-Escrever '[4/5] Configurando e ligando a API do Painel (porta 8080) ...' Yellow
+Escrever '[4/5] Configurando e ligando a API do Painel (porta 8085) ...' Yellow
 if ($servico) {
   Start-Service -Name $NomeServico
   Escrever "      Serviço Windows '$NomeServico' iniciado." Green
