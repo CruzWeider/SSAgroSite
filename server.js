@@ -4,7 +4,7 @@ const path = require('path');
 const url = require('url');
 const crypto = require('crypto');
 
-const PORT = parseInt(process.env.PORT, 10) || 8085;
+const PORT = parseInt(process.env.SSAGRO_PORT, 10) || 8085;
 const activeTokens = new Set();
 
 function extractBearerToken(req) {
